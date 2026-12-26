@@ -18,9 +18,13 @@ I decided what it does, tested it on my phone and asked for the fixes. The code 
 | `Lembretes.kt`, `Widgets.kt` | Reminders and widgets |
 | `Tela*.kt` | Screens |
 | `app/src/test` | Tests, including attacks with broken or malicious files |
+| `BUGS.md` | Every bug, the wrong and the right result, and the test that keeps it from coming back (in Portuguese) |
 | `SEGURANCA.md` | Security rules and the record of every flaw found (in Portuguese) |
 
 ## Tests
 `gradle testDebugUnitTest` (JDK 17 and Android SDK 36). To run them before every commit: `git config core.hooksPath .githooks`
+
+## License
+GPL-3.0-or-later. You can use, study and change it. If you share a changed version, share its code under the same license. See `LICENSE`.
 
 Fonts: Limelight, Newsreader, Josefin Sans and Source Serif 4, under the SIL Open Font License (`licencas/`).

@@ -5,7 +5,7 @@
 App Android de hábitos do Gabriel, que está aprendendo a programar: código simples, que ele consiga explicar.
 
 - Quem decide é o Gabriel: apresentar as opções com prós e contras antes de mudar.
-- Todo bug entra no registro do `SEGURANCA.md` ou no nome de um teste: ver o teste falhar, corrigir, ver passar, manter o teste.
+- Todo bug entra no `BUGS.md` e numa issue com o mesmo número: escrever o teste, ver falhar, corrigir, ver passar, manter o teste. **Antes de escrever em qualquer um dos dois, leia as regras do `BUGS.md`:** falha de segurança só depois de corrigida, e nunca com dado pessoal.
 - O nome interno `com.gabrielneto.cadence` nunca muda sem o ok dele.
 - Chave de assinatura, senhas, `local.properties` e a ponte com o Claude nunca entram neste repositório.
 - Nada vai ao público sem o ok dele.
