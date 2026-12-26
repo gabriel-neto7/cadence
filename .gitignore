@@ -1,0 +1,21 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+# A chave de assinatura e a senha nunca entram no repositório.
+*.jks
+*.keystore
+chave.properties
+# Registros de compilação têm caminhos do PC.
+*.log
+# Segredos de qualquer tipo.
+.env
+.env.*
+*.pem
+*.p12
+*.dpapi
+google-services.json
+client_secret*.json
+*.apk
+*.aab
+.idea/

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cadence</string>
+    <string name="widget_pequeno">Um hábito, com a semana e o botão de marcar</string>
+    <string name="widget_medio">Um hábito, com o histórico</string>
+    <string name="widget_varios">Vários hábitos, com os últimos 7 dias</string>
+    <color name="fundo">#F6ECD7</color>
+    <color name="papel">#FFFFFF</color>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+    </style>
+</resources>
