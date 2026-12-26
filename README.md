@@ -9,6 +9,11 @@ I decided what it does, tested it on my phone and asked for the fixes. The code 
 - Reminders with a button to check it off, home screen widgets, streaks and yearly numbers.
 - Optional backup to the user's own Google Drive. The app only sees its own hidden folder.
 
+## Talking to it through Claude
+I can ask Claude, by voice, to add or edit a habit. A small program on my computer leaves the request in the app's hidden Google Drive folder. The app picks it up, checks it, applies it and tells me on the phone. This is off by default, and only my phone uses it.
+
+**The program on my computer is not in this repository, on purpose.** Its folder keeps the access to my Google account and copies of my habits, so it never leaves my computer. The part that receives and checks the requests is here: `Pedidos.kt` and `Nuvem.kt`, with their limits in `Limites.kt`.
+
 ## Where things are
 | File | What it is |
 |---|---|

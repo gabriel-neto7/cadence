@@ -90,6 +90,15 @@ class SegurancaTest {
         assertEquals(listOf(mau), lerJson(listOf(mau).paraJson(), hoje))
     }
 
+    /** Regra do Gabriel: a ponte com o Claude guarda o acesso ao Google e nunca entra neste repositório. */
+    @Test fun `ponte com o claude fica fora do repositorio`() {
+        val raiz = java.io.File("..").canonicalFile
+        val achados = raiz.walkTopDown().onEnter { it.name !in setOf("build", ".gradle", ".kotlin", ".git", ".idea") }
+            .filter { it.extension == "dpapi" || it.name.startsWith("ponte") || it.name == "cadence-ponte" }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), achados)
+        assertTrue("not in this repository, on purpose" in java.io.File(raiz, "README.md").readText())
+    }
+
     /** Nada que abra o acesso do Gabriel pode ir para o repositório público. */
     @Test fun `nenhum segredo caminho do pc ou dado pessoal no projeto`() {
         val raiz = java.io.File("..").canonicalFile
