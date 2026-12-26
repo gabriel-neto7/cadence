@@ -1,0 +1,9 @@
+#!/bin/sh
+# Roda todos os testes antes de cada commit. Se um reprovar, o commit não acontece.
+# O comando deste PC fica em: git config cadence.testes "<comando>"
+testes=$(git config cadence.testes || echo "gradle testDebugUnitTest --console=plain -q")
+echo "Rodando os testes antes do commit..."
+if ! sh -c "$testes"; then
+  echo "Algum teste reprovou: o commit foi cancelado."
+  exit 1
+fi
