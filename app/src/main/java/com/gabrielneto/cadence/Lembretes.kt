@@ -129,6 +129,11 @@ class LembreteReceiver : BroadcastReceiver() {
     }
 }
 
+private val ACOES_DO_ANDROID = setOf(
+    Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+)
+
 class ReagendarReceiver : BroadcastReceiver() {
-    override fun onReceive(contexto: Context, intent: Intent) = agendarTudo(contexto)
+    // Só o Android consegue mandar estes avisos. Sem conferir, outro app faria os lembretes serem refeitos sem parar.
+    override fun onReceive(contexto: Context, intent: Intent) { if (intent.action in ACOES_DO_ANDROID) agendarTudo(contexto) }
 }

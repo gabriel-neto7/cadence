@@ -251,7 +251,8 @@ class EscolherHabitoActivity : ComponentActivity() {
         val widget = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val resposta = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
         setResult(RESULT_CANCELED, resposta)
-        if (widget == AppWidgetManager.INVALID_APPWIDGET_ID) return finish()
+        // Esta tela é aberta pelo Android, mas outro app também consegue chamar: só vale para um widget nosso.
+        if (AppWidgetManager.getInstance(this).getAppWidgetInfo(widget)?.provider?.packageName != packageName) return finish()
         setContent {
             Moldura {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

@@ -104,7 +104,7 @@ private fun Raiz(hoje: LocalDate) {
     }
     val abrirArquivo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) try {
-            importar = lerJson(contexto.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
+            importar = lerJson(contexto.contentResolver.openInputStream(uri)!!.use { it.lerTexto() })
         } catch (e: Exception) {
             contexto.dizer("Este arquivo não é um backup do Cadence. Nada foi mudado.")
         }

@@ -24,11 +24,13 @@ private fun Habito.com(campos: JSONObject): Habito {
 
 /** Aplica um pedido inteiro ou, se algo estiver errado, lança um erro e não aplica nada. */
 fun List<Habito>.atender(texto: String, hoje: LocalDate): Pair<List<Habito>, String> {
+    conferirNiveis(texto)
     val raiz = JSONObject(texto)
     require(raiz.getString("app") == "cadence-pedido" && raiz.getInt("versao") == 1) { "Pedido de outra versão" }
     val acoes = raiz.getJSONArray("acoes")
-    require(acoes.length() > 0) { "Pedido vazio" }
+    require(acoes.length() in 1..MAX_ACOES) { "Pedido vazio ou com ações demais" }
     var lista = this
+    require(size + acoes.length() <= MAX_HABITOS) { "Hábitos demais" }
     val textos = (0 until acoes.length()).map { i ->
         val a = acoes.getJSONObject(i)
         val acao = a.getString("acao")
@@ -46,6 +48,7 @@ fun List<Habito>.atender(texto: String, hoje: LocalDate): Pair<List<Habito>, Str
             "editar" -> { lista = lista.salvar(h.com(a.getJSONObject("campos"))); "Mudado: ${h.nome}." }
             "marcar" -> {
                 val dia = LocalDate.parse(a.getString("dia"))
+                require(dia in DIAS_VALIDOS) { "Dia fora do calendário do app" }
                 require(dia <= hoje) { "Não dá para marcar um dia que ainda não chegou" }
                 lista = lista.salvar(h.comValor(dia, a.getDouble("valor"))); "Marcado: ${h.nome}."
             }
@@ -56,7 +59,7 @@ fun List<Habito>.atender(texto: String, hoje: LocalDate): Pair<List<Habito>, Str
         }
     }
     // A demanda é o que a pessoa pediu, em palavras. Sem ela, vale a lista do que mudou.
-    return lista to raiz.optString("demanda").trim().ifEmpty { textos.distinct().joinToString(" ") }
+    return lista to raiz.optString("demanda").trim().take(MAX_TEXTO).ifEmpty { textos.distinct().joinToString(" ") }
 }
 
 fun aplicarPedido(contexto: Context, pedido: String, texto: String): String {

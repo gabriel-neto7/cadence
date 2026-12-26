@@ -70,8 +70,8 @@ data class Habito(
     }
 
     fun comValor(dia: LocalDate, valor: Double) = copy(
-        valores = if (valor <= 0) valores - dia
-        else valores + (dia to BigDecimal(valor).setScale(3, RoundingMode.HALF_UP).toDouble()),
+        valores = if (valor <= 0 || dia !in DIAS_VALIDOS) valores - dia
+        else valores + (dia to BigDecimal(valor.coerceAtMost(VALOR_MAXIMO)).setScale(3, RoundingMode.HALF_UP).toDouble()),
     )
 
     /** O que um toque faz: liga e desliga no sim ou não, soma nos outros. */
@@ -82,7 +82,7 @@ data class Habito(
     }
 
     fun comNota(dia: LocalDate, texto: String) =
-        copy(notas = if (texto.isBlank()) notas - dia else notas + (dia to texto.trim()))
+        copy(notas = if (texto.isBlank() || dia !in DIAS_VALIDOS) notas - dia else notas + (dia to texto.trim()))
 }
 
 private fun ehEmoji(c: Int) = c in 0x1F000..0x1FAFF || c in 0x2600..0x27BF || c in 0x2300..0x23FF || c in 0x2B00..0x2BFF
@@ -118,15 +118,18 @@ fun List<Habito>.salvar(novo: Habito): List<Habito> {
 fun List<Habito>.naOrdem(ids: List<Int>) = sortedBy { h -> ids.indexOf(h.id).let { if (it < 0) Int.MAX_VALUE else it } }
 
 private fun validar(h: Habito) {
+    require(h.id in IDS_VALIDOS) { "Número do hábito inválido" }
     require(h.nome.isNotBlank()) { "O nome é obrigatório" }
-    require(h.meta > 0 && h.passo > 0) { "Meta e passo precisam ser maiores que zero" }
+    require((listOf(h.nome, h.descricao, h.emoji, h.unidade, h.categoria) + h.notas.values).all { it.length <= MAX_TEXTO }) { "Texto longo demais" }
+    require(h.meta > 0 && h.meta <= VALOR_MAXIMO && h.passo > 0 && h.passo <= VALOR_MAXIMO) { "Meta e passo precisam ser maiores que zero e menores que um bilhão" }
+    require((h.valores.keys + h.notas.keys + h.criadoEm + listOfNotNull(h.data)).all { it in DIAS_VALIDOS }) { "Data fora do calendário do app" }
     require(h.dias.isNotEmpty() && TODOS_OS_DIAS.containsAll(h.dias)) { "Dias da semana inválidos" }
     require(!h.tarefa || (h.data != null && h.tipo == Tipo.CRIAR)) { "Tarefa precisa de data" }
     require(h.vezes in 1..366) { "Frequência inválida" }
     require(h.lembretes.size <= MAX_LEMBRETES) { "Lembretes demais" }
     require(h.lembretes.all { it.minutos in 0..1439 && it.dias.isNotEmpty() && TODOS_OS_DIAS.containsAll(it.dias) }) { "Lembrete inválido" }
-    require(h.metaSequencia == null || h.metaSequencia > 0) { "Meta de sequência inválida" }
-    require(h.valores.values.all { it > 0 && it.isFinite() }) { "Registro inválido" }
+    require(h.metaSequencia == null || h.metaSequencia in 1..100_000) { "Meta de sequência inválida" }
+    require(h.valores.values.all { it > 0 && it <= VALOR_MAXIMO }) { "Registro inválido" }
 }
 
 fun proximoDisparo(agora: ZonedDateTime, lembrete: Lembrete): ZonedDateTime = (0L..7L).asSequence()
@@ -141,7 +144,7 @@ fun horaTexto(minutos: Int) = "%02d:%02d".format(minutos / 60, minutos % 60)
 fun numero(v: Double): String =
     BigDecimal(v).setScale(3, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 
-fun lerNumero(texto: String): Double? = texto.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
+fun lerNumero(texto: String): Double? = texto.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it <= VALOR_MAXIMO }
 
 fun List<Habito>.paraJson(): String = JSONObject()
     .put("app", "habitos")
@@ -171,11 +174,13 @@ fun List<Habito>.paraJson(): String = JSONObject()
 
 /** Lê backups do antigo Hábitos 1.0 e do Cadence. O campo "app" continua "habitos" nos dois. Lança exceção se o arquivo não for válido. */
 fun lerJson(texto: String, hoje: LocalDate = LocalDate.now()): List<Habito> {
+    conferirNiveis(texto)
     val raiz = JSONObject(texto)
     require(raiz.getString("app") == "habitos") { "Arquivo de outro app" }
     val versao = raiz.getInt("versao")
     require(versao in 1..VERSAO_ARQUIVO) { "Backup de uma versão mais nova" }
     val lista = raiz.getJSONArray("habitos")
+    require(lista.length() <= MAX_HABITOS) { "Hábitos demais" }
     val habitos = (0 until lista.length()).map { i ->
         val o = lista.getJSONObject(i)
         if (versao == 1) lerV1(o, i, hoje) else lerV2(o)

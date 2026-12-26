@@ -1,0 +1,11 @@
+> **REGRA PERMANENTE DE SEGURANÇA:** antes de escrever, alterar ou revisar qualquer código, leia `SEGURANCA.md` inteiro e cumpra o checklist dele. Nenhuma feature é considerada pronta sem passar pelo portão de segurança (antes, durante e depois) e sem a suíte completa de testes de segurança verde. Isso vale para toda tarefa, mesmo quando ninguém pedir.
+
+# Cadence
+
+App Android de hábitos do Gabriel, que está aprendendo a programar: código simples, que ele consiga explicar.
+
+- Quem decide é o Gabriel: apresentar as opções com prós e contras antes de mudar.
+- Todo bug entra no registro do `SEGURANCA.md` ou no nome de um teste: ver o teste falhar, corrigir, ver passar, manter o teste.
+- O nome interno `com.gabrielneto.cadence` nunca muda sem o ok dele.
+- Chave de assinatura, senhas, `local.properties` e a ponte com o Claude nunca entram neste repositório.
+- Nada vai ao público sem o ok dele.

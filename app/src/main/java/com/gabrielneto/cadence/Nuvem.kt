@@ -130,7 +130,7 @@ object Nuvem {
                 c.outputStream.use { it.write(corpo.encodeToByteArray()) }
             }
             if (c.responseCode !in 200..299) throw ErroDaNuvem(c.responseCode)
-            return c.inputStream.use { it.readBytes().decodeToString() }
+            return c.inputStream.use { it.lerTexto() }
         } finally {
             c.disconnect()
         }

@@ -24,8 +24,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Aumentar os dois a cada APK novo.
-        versionCode = 8
-        versionName = "2.0.6"
+        versionCode = 9
+        versionName = "2.0.7"
     }
 
     signingConfigs {
@@ -69,7 +69,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.5")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
+    testImplementation("org.json:json:20261213")
     testImplementation("org.robolectric:robolectric:4.16")
     testImplementation(platform("androidx.compose:compose-bom:2025.10.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
