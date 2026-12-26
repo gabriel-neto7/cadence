@@ -59,6 +59,9 @@ android {
 
 kotlin { jvmToolchain(17) }
 
+// Versão com teste reprovado não sai: o APK só é montado depois de todos os testes passarem.
+tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle") }.configureEach { dependsOn("testDebugUnitTest") }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.compose.material3:material3")

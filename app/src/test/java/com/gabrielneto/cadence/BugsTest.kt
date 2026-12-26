@@ -41,4 +41,11 @@ class BugsTest {
             "## Corrigidos\n$bom\n\n## Abertos\n| 2 | 2026-12-26 | Segurança | errado | certo |\n",
         ).forEach { assertThrows(it, IllegalArgumentException::class.java) { conferir(it) } }
     }
+
+    /** Regra do Gabriel: versão com teste reprovado não sai, nem o commit entra. */
+    @Test fun `apk e commit dependem dos testes`() {
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue(Regex("\"packageRelease\"[^\n]*dependsOn\\(\"testDebugUnitTest\"\\)").containsMatchIn(gradle))
+        assertTrue("testDebugUnitTest" in File("../.githooks/pre-commit").readText())
+    }
 }
