@@ -52,6 +52,8 @@ class PainelTest {
     }
 
     @Test fun `habito de largar nao conta como pendente e fica por ultimo`() {
+        // Mesmo sendo o primeiro na ordem da pessoa.
+        tela.runOnUiThread { Repositorio.mudar { it.takeLast(1) + it.dropLast(1) } }
         tela.onNodeWithText("Faltam\nquatro hoje").assertExists()
         listOf("Estudar", "Correr", "Ler").forEach { joia(it).performClick() }
         repeat(2) { joia("Beber água").performClick() }
