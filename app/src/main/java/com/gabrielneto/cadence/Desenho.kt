@@ -48,49 +48,6 @@ fun pintarGrade(
 
 fun primeiraSemana(hoje: LocalDate, semanas: Int): LocalDate = segunda(hoje).minusWeeks(semanas - 1L)
 
-/** O losango de marcar: enche de baixo para cima e fecha com o visto. */
-fun pintarLosango(c: Canvas, h: Habito, dia: LocalDate, hoje: LocalDate, lado: Float, cores: Cores, cheio: Float, sinal: Boolean = true, traco: Float = .035f) {
-    val feito = h.feitoEm(dia, hoje)
-    val cor = cores.habito(h.cor).toArgb()
-    val m = lado / 2
-    fun losango(r: Float) = Path().apply { moveTo(m, m - r); lineTo(m + r, m); lineTo(m, m + r); lineTo(m - r, m); close() }
-    val r = lado * (if (sinal) .40f else .42f)
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cor }
-    if (cheio > 0f) {
-        c.save()
-        c.clipRect(0f, m + r - 2 * r * cheio, lado, lado)
-        c.drawPath(losango(r), p)
-        c.restore()
-    }
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = lado * traco
-    c.drawPath(losango(r), p)
-    if (!sinal) return
-    if (feito) c.drawPath(losango(lado * .47f), p.apply { strokeWidth = lado * .02f })
-    p.strokeWidth = lado * .055f
-    p.strokeCap = Paint.Cap.ROUND
-    p.strokeJoin = Paint.Join.ROUND
-    val a = lado * .12f
-    when {
-        feito -> {
-            p.color = cores.sobreHabito.toArgb()
-            c.drawPath(Path().apply { moveTo(m - a, m); lineTo(m - a * .2f, m + a * .8f); lineTo(m + a * 1.1f, m - a * .7f) }, p)
-        }
-        h.tipo == Tipo.LARGAR -> { c.drawLine(m - a, m - a, m + a, m + a, p); c.drawLine(m + a, m - a, m - a, m + a, p) }
-        h.registro != Registro.SIM_NAO -> {
-            // Metade de cada cor: o sinal aparece tanto sobre o cheio quanto sobre o vazio.
-            val nivel = m + r - 2 * r * cheio
-            fun mais(topo: Float, base: Float, tinta: Int) {
-                c.save(); c.clipRect(0f, topo, lado, base); p.color = tinta
-                c.drawLine(m - a, m, m + a, m, p); c.drawLine(m, m - a, m, m + a, p)
-                c.restore()
-            }
-            mais(0f, nivel, cor)
-            mais(nivel, lado, cores.sobreHabito.toArgb())
-        }
-    }
-}
-
 private val FORA = listOf(50f to 3f, 73.5f to 26.5f, 97f to 50f, 73.5f to 73.5f, 50f to 97f, 26.5f to 73.5f, 3f to 50f, 26.5f to 26.5f)
 private val DENTRO = listOf(50f to 27f, 61.5f to 38.5f, 73f to 50f, 61.5f to 61.5f, 50f to 73f, 38.5f to 61.5f, 27f to 50f, 38.5f to 38.5f)
 /** Quanto da cor do hábito fica em cada faceta; o resto é luz. */
