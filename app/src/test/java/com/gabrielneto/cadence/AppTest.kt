@@ -266,7 +266,7 @@ class AppTest {
             gravar(nome, Bitmap.createBitmap(vista.width, vista.height, Bitmap.Config.ARGB_8888).also { vista.draw(Canvas(it)) })
         }
         Ajustes.ligarWidget(50, 1); Ajustes.ligarWidget(52, 9)
-        fun um(nome: String, id: Int, grade: Boolean, l: Int, a: Int) = ver(nome, vistaDeUm(app, id, grade, l, a), l, a)
+        fun um(nome: String, id: Int, grade: Boolean, l: Int, a: Int) = ver(nome, vistaDeUm(app, id, l, a), l, a)
         fun varios(nome: String, l: Int, a: Int) = ver(nome, vistaDeVarios(app, l, a), l, a)
         // As prévias da lista de widgets saem daqui: copiar para res/drawable-nodpi quando o desenho mudar.
         um("previa_pequeno", 50, false, 160, 76); um("previa_medio", 50, true, 320, 160); varios("previa_varios", 320, 250)
