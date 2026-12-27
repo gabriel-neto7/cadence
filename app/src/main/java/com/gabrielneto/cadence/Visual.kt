@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -36,6 +37,8 @@ class Cores(
         val (e, c) = CORES_DE_HABITO[Math.floorMod(indice, CORES_DE_HABITO.size)]
         return Color(if (escuro) e else c)
     }
+    /** Fundo da carta de um hábito pendente. A letra em cima é [sobreHabito]. */
+    fun carta(indice: Int): Color = if (escuro) lerp(fundo, habito(indice), .95f) else habito(indice)
 }
 
 /** Para cada cor, o tom do tema escuro e o do claro. */
@@ -86,6 +89,9 @@ private val limelight = FontFamily(Font(R.font.limelight))
 private val newsreader = FontFamily(Font(R.font.newsreader_650, FontWeight(650)))
 private val josefin = FontFamily(Font(R.font.josefin_600, FontWeight(600)), Font(R.font.josefin_700, FontWeight(700)))
 private val serif = FontFamily(Font(R.font.serif_400, FontWeight(400)))
+private val grotesca = FontFamily(
+    Font(R.font.bricolage_500, FontWeight(500)), Font(R.font.bricolage_650, FontWeight(650)), Font(R.font.bricolage_800, FontWeight(800)),
+)
 
 object Letra {
     val titulo get() = TextStyle(fontFamily = limelight, fontSize = 36.sp, lineHeight = 38.sp, color = Cor.texto)
@@ -103,6 +109,16 @@ object Letra {
     /** Texto dentro de botão e de caixa preenchida: o mais grosso, para ler de relance. */
     val botao get() = placa.copy(fontWeight = FontWeight(700), fontSize = 17.sp)
     val rotulo get() = placa.copy(fontSize = 15.sp, color = Cor.apoio)
+
+    // O visual novo, usado na tela inicial e nos widgets. As outras telas ainda usam os de cima.
+    private fun nova(peso: Int, tamanho: Float, linha: Float, aperto: Float = 0f) = TextStyle(
+        fontFamily = grotesca, fontWeight = FontWeight(peso), fontSize = tamanho.sp, lineHeight = linha.sp, letterSpacing = aperto.em, color = Cor.texto,
+    )
+    val manchete get() = nova(800, 44f, 44f, -.035f)
+    val carta get() = nova(650, 25f, 29f, -.012f)
+    val conta get() = nova(800, 32f, 35f, -.03f)
+    val aba get() = nova(650, 16f, 20f)
+    val miudo get() = nova(500, 15f, 20f).copy(color = Cor.apoio)
 }
 
 @Composable

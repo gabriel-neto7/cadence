@@ -32,4 +32,4 @@ I can ask Claude, by voice, to add or edit a habit. A small program on my comput
 ## License
 GPL-3.0-or-later. You can use, study and change it. If you share a changed version, share its code under the same license. See `LICENSE`.
 
-Fonts: Limelight, Newsreader, Josefin Sans and Source Serif 4, under the SIL Open Font License (`licencas/`).
+Fonts: Bricolage Grotesque, Limelight, Newsreader, Josefin Sans and Source Serif 4, under the SIL Open Font License (`licencas/`).

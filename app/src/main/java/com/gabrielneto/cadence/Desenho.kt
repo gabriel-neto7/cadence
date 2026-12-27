@@ -4,9 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathMeasure
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 // Desenhos usados na tela, nos widgets e na imagem compartilhada.
 
@@ -86,6 +89,60 @@ fun pintarLosango(c: Canvas, h: Habito, dia: LocalDate, hoje: LocalDate, lado: F
             mais(nivel, lado, cores.sobreHabito.toArgb())
         }
     }
+}
+
+private val FORA = listOf(50f to 3f, 73.5f to 26.5f, 97f to 50f, 73.5f to 73.5f, 50f to 97f, 26.5f to 73.5f, 3f to 50f, 26.5f to 26.5f)
+private val DENTRO = listOf(50f to 27f, 61.5f to 38.5f, 73f to 50f, 61.5f to 61.5f, 50f to 73f, 38.5f to 61.5f, 27f to 50f, 38.5f to 38.5f)
+/** Quanto da cor do hábito fica em cada faceta; o resto é luz. */
+private val LUZ = listOf(.92f, .76f, .58f, .64f, .80f, .96f, .70f, .84f)
+
+/** Quantas das 8 facetas acendem. Meta começada acende ao menos uma, e só a meta completa acende todas. */
+fun facetas(fracao: Float) = if (fracao <= 0f) 0 else if (fracao >= 1f) 8 else (fracao * 8).roundToInt().coerceIn(1, 7)
+
+/**
+ * A joia de marcar: 8 facetas que acendem em volta e a mesa no centro, com o visto.
+ * [acesas] vai de 0 a 8 e aceita meio caminho; [fecho] vai de 0 a 1 e acende a mesa e desenha o visto.
+ * [naCarta] é para quando o fundo já é da cor do hábito.
+ */
+fun pintarJoia(c: Canvas, cor: Color, cores: Cores, lado: Float, acesas: Float, fecho: Float, naCarta: Boolean = false, recaida: Boolean = false) {
+    val k = lado / 100
+    val branco = Color.White
+    val apagada = if (naCarta) cores.sobreHabito.copy(alpha = .14f) else lerp(cores.cartao, cor, .13f)
+    val linha = if (naCarta) cores.sobreHabito else lerp(cores.cartao, cor, .6f)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    fun forma(vararg q: Pair<Float, Float>) = Path().apply {
+        moveTo(q[0].first * k, q[0].second * k); q.drop(1).forEach { lineTo(it.first * k, it.second * k) }; close()
+    }
+    fun parte(f: Path, acesa: Color, quanto: Float) {
+        p.style = Paint.Style.FILL
+        p.color = apagada.toArgb(); c.drawPath(f, p)
+        if (quanto > 0f) { p.color = acesa.copy(alpha = quanto.coerceAtMost(1f)).toArgb(); c.drawPath(f, p) }
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.1f * k; p.color = linha.toArgb(); c.drawPath(f, p)
+    }
+    for (i in 0..7) {
+        val j = (i + 1) % 8
+        parte(forma(FORA[i], FORA[j], DENTRO[j], DENTRO[i]), if (naCarta) lerp(cor, branco, LUZ[i]) else lerp(branco, cor, LUZ[i]), acesas - i)
+    }
+    parte(forma(DENTRO[0], DENTRO[2], DENTRO[4], DENTRO[6]), if (naCarta) branco else cor, fecho)
+    p.style = Paint.Style.STROKE; p.strokeWidth = 5.5f * k; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+    if (recaida) {
+        p.color = (if (naCarta) cores.sobreHabito else cor).toArgb()
+        c.drawLine(43f * k, 43f * k, 57f * k, 57f * k, p); c.drawLine(57f * k, 43f * k, 43f * k, 57f * k, p)
+    } else if (fecho > 0f) {
+        p.color = (if (naCarta) Color(0xFF001624) else cores.sobreHabito).toArgb()
+        val inteiro = Path().apply { moveTo(41f * k, 50.5f * k); lineTo(47.5f * k, 57f * k); lineTo(60f * k, 44f * k) }
+        val medida = PathMeasure(inteiro, false)
+        c.drawPath(Path().also { medida.getSegment(0f, medida.length * fecho, it, true) }, p)
+    }
+}
+
+/** A joia parada de um dia, para widgets e telas sem animação. */
+fun pintarJoia(c: Canvas, h: Habito, dia: LocalDate, hoje: LocalDate, lado: Float, cores: Cores, naCarta: Boolean = false) {
+    val feito = h.feitoEm(dia, hoje)
+    pintarJoia(
+        c, cores.habito(h.cor), cores, lado, if (feito) 8f else facetas(h.fracao(dia, hoje)).toFloat(), if (feito) 1f else 0f,
+        naCarta, recaida = h.tipo == Tipo.LARGAR && !feito,
+    )
 }
 
 fun imagem(largura: Int, altura: Int, pintar: (Canvas) -> Unit): Bitmap =

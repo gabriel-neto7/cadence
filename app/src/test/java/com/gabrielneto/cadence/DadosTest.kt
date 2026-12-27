@@ -265,6 +265,10 @@ class DadosTest {
     }
 
     /** O Android da Xiaomi ignora o peso de fonte variável e mostra a letra fina demais para ler. */
+    @Test fun `meta pela metade acende so parte da joia`() {
+        assertEquals(listOf(0, 1, 4, 7, 8), listOf(0f, .01f, .5f, .99f, 1f).map { facetas(it) })
+    }
+
     @Test fun `nenhuma fonte e variavel`() {
         val fontes = java.io.File("src/main/res/font").listFiles()!!
         assertTrue(fontes.size >= 5)
@@ -284,7 +288,7 @@ class DadosTest {
         listOf(TemaApp.CLARO, TemaApp.ESCURO, TemaApp.PRETO).map { coresDe(it, false) }.forEach { c ->
             assertTrue(contraste(c.sobreLatao, c.latao) >= 7)
             listOf(c.texto, c.apoio, c.acao, c.erro).forEach { assertTrue(contraste(it, c.fundo) >= 4.5 && contraste(it, c.cartao) >= 4.5) }
-            CORES_DE_HABITO.indices.forEach { assertTrue(contraste(c.sobreHabito, c.habito(it)) >= 4.5) }
+            CORES_DE_HABITO.indices.forEach { assertTrue(contraste(c.sobreHabito, c.habito(it)) >= 4.5); assertTrue("carta $it", contraste(c.sobreHabito, c.carta(it)) >= 4.5) }
         }
     }
 
