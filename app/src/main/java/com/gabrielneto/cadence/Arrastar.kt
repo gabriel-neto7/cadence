@@ -131,7 +131,8 @@ class Arrasto(private val escopo: CoroutineScope, private val rolagem: ScrollSta
         ordem = null
     }
 
-    fun largarOrdem() { if (pego == null) ordem = null }
+    /** Onde o item está na janela, para o balão crescer de lá. */
+    fun naTela(id: Int): Rect? = recipiente?.takeIf { it.isAttached }?.let { r -> lugares[id]?.translate(r.localToWindow(Offset.Zero)) }
 }
 
 @Composable
@@ -198,7 +199,8 @@ fun Modifier.arrastavel(a: Arrasto, id: Int) = composed {
         val novo = Rect(r.localPositionOf(c, Offset.Zero), c.size.toSize())
         val velho = a.lugares.put(id, novo)
         a.assentou(id)
-        if (a.pego != null && a.pego != id && velho != null && velho.topLeft != novo.topLeft) escopo.launch(start = CoroutineStart.UNDISPATCHED) {
+        // Vale também sem arrasto: ao marcar, a carta desce para a pilha e as outras sobem.
+        if (a.pego != id && velho != null && velho.topLeft != novo.topLeft) escopo.launch(start = CoroutineStart.UNDISPATCHED) {
             desliza.snapTo(velho.topLeft - novo.topLeft + desliza.value)
             desliza.animateTo(Offset.Zero)
         }
@@ -206,7 +208,7 @@ fun Modifier.arrastavel(a: Arrasto, id: Int) = composed {
         val d = if (a.pego == id) a.canto - (a.lugares[id]?.topLeft ?: a.canto) else desliza.value
         translationX = d.x
         translationY = d.y
-        if (a.pego == id) { scaleX = 1.03f; scaleY = 1.03f; shadowElevation = 14.dp.toPx(); shape = CANTO }
+        if (a.pego == id) { scaleX = 1.03f; scaleY = 1.03f; shadowElevation = 14.dp.toPx(); shape = CANTO_CARTA }
     }
 }
 

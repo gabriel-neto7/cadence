@@ -65,7 +65,7 @@ fun TelaHabito(
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Losango(h, hoje, hoje, { aoTocar(hoje) }, { aoSegurar(hoje) }, lado = 64.dp)
+                Joia(h, hoje, hoje, { aoTocar(hoje) }, { aoSegurar(hoje) }, lado = 84.dp)
                 Text(h.diaTexto(hoje, hoje), style = Letra.apoio)
             }
         }
@@ -103,7 +103,7 @@ private fun Calendario(h: Habito, hoje: LocalDate, aoTocar: (LocalDate) -> Unit,
 fun DiasDoMes(h: Habito, mes: YearMonth, ultimo: Int, hoje: LocalDate, aoTocar: (LocalDate) -> Unit, aoSegurar: (LocalDate) -> Unit) = Column {
     val cor = Cor.atual.habito(h.cor)
     Row(Modifier.padding(bottom = 4.dp).clearAndSetSemantics { }) {
-        DIAS_CURTOS.forEach { Text(it, Modifier.weight(1f), style = Letra.rotulo.copy(textAlign = TextAlign.Center)) }
+        DIAS_CURTOS.forEach { Text(it, Modifier.weight(1f), style = Letra.miudo.copy(textAlign = TextAlign.Center)) }
     }
     val vazias = mes.atDay(1).dayOfWeek.value - 1
     val celulas = List(vazias) { null } + (1..ultimo).map { mes.atDay(it) }
@@ -114,7 +114,7 @@ fun DiasDoMes(h: Habito, mes: YearMonth, ultimo: Int, hoje: LocalDate, aoTocar: 
                 if (dia == null) { Spacer(Modifier.weight(1f)); continue }
                 val f = h.fracao(dia, hoje)
                 val futuro = dia > hoje
-                val forma = RoundedCornerShape(3.dp)
+                val forma = RoundedCornerShape(10.dp)
                 Box(
                     Modifier.weight(1f).height(44.dp).clip(forma)
                         .background(if (futuro || f == 0f) Color.Transparent else if (f >= 1f) cor else lerp(Cor.cartao, cor, .15f + f * .3f))
@@ -129,7 +129,7 @@ fun DiasDoMes(h: Habito, mes: YearMonth, ultimo: Int, hoje: LocalDate, aoTocar: 
                     Alignment.Center,
                 ) {
                     val tinta = if (f >= 1f && !futuro) Cor.atual.sobreHabito else if (futuro) Cor.apoio.copy(alpha = .5f) else Cor.texto
-                    Text("${dia.dayOfMonth}", Modifier.clearAndSetSemantics { }, style = Letra.rotulo.copy(color = tinta))
+                    Text("${dia.dayOfMonth}", Modifier.clearAndSetSemantics { }, style = Letra.aba.copy(color = tinta))
                     if (dia in h.notas) Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(7.dp)) {
                         val m = size.width / 2
                         drawPath(Path().apply { moveTo(m, 0f); lineTo(2 * m, m); lineTo(m, 2 * m); lineTo(0f, m); close() }, tinta)

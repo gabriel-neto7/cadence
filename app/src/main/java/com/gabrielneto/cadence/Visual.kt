@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
@@ -111,7 +112,7 @@ object Letra {
     private fun nova(peso: Int, tamanho: Float, linha: Float, aperto: Float = 0f) = TextStyle(
         fontFamily = grotesca, fontWeight = FontWeight(peso), fontSize = tamanho.sp, lineHeight = linha.sp, letterSpacing = aperto.em, color = Cor.texto,
     )
-    val manchete get() = nova(800, 44f, 44f, -.035f)
+    val manchete get() = nova(800, 44f, 47f, -.035f).copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
     val carta get() = nova(650, 25f, 29f, -.012f)
     val conta get() = nova(800, 32f, 35f, -.03f)
     val aba get() = nova(650, 16f, 20f)

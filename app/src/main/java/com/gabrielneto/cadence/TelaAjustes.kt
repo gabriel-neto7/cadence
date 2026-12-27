@@ -23,6 +23,14 @@ private fun quandoFoi(ms: Long): String {
 }
 
 @Composable
+private fun Chave(texto: String, ligada: Boolean, aoMudar: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(ligada, role = Role.Switch, onValueChange = aoMudar).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(texto, Modifier.weight(1f), style = Letra.corpo)
+    Switch(ligada, null)
+}
+
+@Composable
 fun TelaAjustes(
     habitos: List<Habito>, aoVoltar: () -> Unit, aoTema: (TemaApp) -> Unit, aoRevisao: (Int?) -> Unit,
     aoRestaurar: (Habito) -> Unit, aoApagar: (Habito) -> Unit, aoExportar: () -> Unit, aoImportar: () -> Unit,
@@ -37,6 +45,10 @@ fun TelaAjustes(
             Titulo("Ajustes")
             Secao("Tema")
             Opcoes(TemaApp.entries.map { it to it.nome }, Ajustes.tema, aoTema)
+
+            Secao("Ao marcar")
+            Chave("Som", Ajustes.som, Ajustes::mudarSom)
+            Chave("Vibração", Ajustes.vibracao, Ajustes::mudarVibracao)
 
             Secao("Revisar o dia")
             Row(

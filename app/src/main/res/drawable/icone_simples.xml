@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versão de uma cor só, para os ícones temáticos do Android 13 em diante: a carta com o mês. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFF" android:fillType="evenOdd" android:pathData="M41,30h26a8,8 0 0 1 8,8v32a8,8 0 0 1 -8,8h-26a8,8 0 0 1 -8,-8v-32a8,8 0 0 1 8,-8zM40,39h7v7h-7zM50.5,39h7v7h-7zM61,39h7v7h-7zM40,50.500h7v7h-7zM61,50.500h7v7h-7zM50.500,62h7v7h-7zM61,62h7v7h-7z" />
+</vector>
