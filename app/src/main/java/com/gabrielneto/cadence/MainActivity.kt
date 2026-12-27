@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -26,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -79,8 +82,13 @@ private fun Raiz(hoje: LocalDate) {
 
     val abrir = { t: String -> pilha += "/$t" }
     val voltar = { pilha = pilha.substringBeforeLast('/', "painel") }
+    val vista = LocalView.current
+    LaunchedEffect(Unit) { Retorno.iniciar(contexto) }
     val tocar = { h: Habito, dia: LocalDate ->
         Repositorio.mudar { l -> l.trocar(h.id) { it.tocar(dia) } }
+        val depois = Repositorio.habitos.value.find { it.id == h.id }
+        // Desmarcar e registrar recaída não têm som nem vibração.
+        if (depois != null && h.tipo == Tipo.CRIAR && depois.valor(dia) > h.valor(dia)) Retorno.marcou(vista, depois.feitoEm(dia, hoje))
         if (dia == hoje && Repositorio.habitos.value.find { it.id == h.id }?.feitoEm(hoje, hoje) == true) apagarAviso(contexto, h.id)
     }
     val segurar = { h: Habito, dia: LocalDate -> editando = h.id to dia }
@@ -151,8 +159,27 @@ private fun Raiz(hoje: LocalDate) {
     val habito = tela.substringAfter(':', "").toIntOrNull()?.let { id -> habitos.find { it.id == id } }
     val categorias = habitos.map { it.categoria }.filter { it.isNotBlank() }.distinct()
 
-    // A chave refaz a tela a cada troca, então a rolagem e os campos começam limpos.
-    key(pilha) {
+    // O histórico abre como um balão por cima do painel, que continua montado atrás.
+    val noBalao = tela.startsWith("habito") && habito != null
+    val balao = remember { Animatable(0f) }
+    var origem by remember { mutableStateOf<Rect?>(null) }
+    LaunchedEffect(noBalao, tela) { if (tela == "painel") balao.snapTo(0f) }
+    if (tela == "painel" || noBalao) {
+        Box(Modifier.atrasDoBalao(noBalao) { balao.value }) {
+            TelaPainel(
+                hoje, habitos, tocar, segurar, { h, de -> origem = de; abrir("habito:${h.id}") }, { abrir("novo") },
+                { habitos.comEstatisticas().firstOrNull()?.let { abrir("numeros:${it.id}") } }, { abrir("ajustes") },
+                { ids -> Repositorio.mudar { it.naOrdem(ids) } },
+            )
+        }
+        if (noBalao) Balao(origem, balao, voltar) { fechar ->
+            TelaHabito(
+                habito!!, hoje, fechar, { abrir("editar:${habito.id}") }, { abrir("numeros:${habito.id}") },
+                { tocar(habito, it) }, { segurar(habito, it) }, { compartilhar(contexto, habito, hoje) },
+            )
+        }
+    } else key(pilha) {
+        // A chave refaz a tela a cada troca, então a rolagem e os campos começam limpos.
         when {
             tela == "ajustes" -> TelaAjustes(
                 habitos, voltar,
@@ -198,19 +225,12 @@ private fun Raiz(hoje: LocalDate) {
                 },
                 aoApagar = { apagar(habito!!); pilha = "painel" },
             )
-            tela.startsWith("habito") && habito != null -> TelaHabito(
-                habito, hoje, voltar, { abrir("editar:${habito.id}") }, { abrir("numeros:${habito.id}") },
-                { tocar(habito, it) }, { segurar(habito, it) }, { compartilhar(contexto, habito, hoje) },
-            )
             tela.startsWith("numeros") && habito != null -> TelaNumeros(
                 habitos.comEstatisticas(), habito, hoje, voltar,
                 { pilha = pilha.substringBeforeLast('/') + "/numeros:${it.id}" }, { compartilhar(contexto, habito, hoje) },
             )
-            else -> TelaPainel(
-                hoje, habitos, tocar, segurar, { abrir("habito:${it.id}") }, { abrir("novo") },
-                { habitos.comEstatisticas().firstOrNull()?.let { abrir("numeros:${it.id}") } }, { abrir("ajustes") },
-                { ids -> Repositorio.mudar { it.naOrdem(ids) } },
-            )
+            // Hábito que deixou de existir, apagado por um pedido do computador.
+            else -> LaunchedEffect(Unit) { pilha = "painel" }
         }
     }
 

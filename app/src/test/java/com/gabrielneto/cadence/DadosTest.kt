@@ -265,6 +265,10 @@ class DadosTest {
     }
 
     /** O Android da Xiaomi ignora o peso de fonte variável e mostra a letra fina demais para ler. */
+    @Test fun `meta pela metade acende so parte da joia`() {
+        assertEquals(listOf(0, 1, 4, 7, 8), listOf(0f, .01f, .5f, .99f, 1f).map { facetas(it) })
+    }
+
     @Test fun `nenhuma fonte e variavel`() {
         val fontes = java.io.File("src/main/res/font").listFiles()!!
         assertTrue(fontes.size >= 5)

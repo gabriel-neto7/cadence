@@ -45,6 +45,7 @@ val DATA_LONGA: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d 'de' MM
 fun LocalDate.escrita() = format(DATA_LONGA).replaceFirstChar { it.uppercase() }
 val DIAS_CURTOS = listOf("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
 val CANTO = RoundedCornerShape(6.dp)
+val CANTO_CARTA = RoundedCornerShape(26.dp)
 private val RETO = RoundedCornerShape(3.dp)
 
 /** Barra do topo: linha dupla de latão, um título ou "Voltar" à esquerda e ações à direita. */
@@ -122,15 +123,6 @@ fun <T> Opcoes(itens: List<Pair<T, String>>, escolhido: T, aoEscolher: (T) -> Un
     }
 }
 
-/** Abas de texto com sublinhado de latão. */
-@Composable
-fun Aba(texto: String, ativa: Boolean, aoClicar: () -> Unit) = Box(
-    Modifier.selectable(ativa, role = Role.Tab, onClick = aoClicar).heightIn(min = 48.dp).drawBehind {
-        if (ativa) drawRect(Cor.acao, Offset(0f, size.height - 8.dp.toPx()), Size(size.width, 2.dp.toPx()))
-    },
-    Alignment.Center,
-) { Text(texto, style = Letra.placa.copy(color = if (ativa) Cor.texto else Cor.apoio)) }
-
 @Composable
 fun Campo(
     rotulo: String, valor: String, modificador: Modifier = Modifier, exemplo: String = "", numerico: Boolean = false,
@@ -158,108 +150,6 @@ fun Grade(
     val cores = Cor.atual
     Canvas(modificador.fillMaxWidth().aspectRatio(proporcaoDaGrade(semanas)).clearAndSetSemantics { }) {
         drawIntoCanvas { pintarGrade(it.nativeCanvas, h, hoje, primeira, semanas, size.width, cores, de, ate) }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun Losango(
-    h: Habito, dia: LocalDate, hoje: LocalDate, aoTocar: () -> Unit, aoSegurar: () -> Unit,
-    modificador: Modifier = Modifier, lado: Dp = 56.dp, sinal: Boolean = true,
-) {
-    val cores = Cor.atual
-    val cheio by animateFloatAsState(h.fracao(dia, hoje), tween(420), label = "cheio")
-    val quando = if (dia == hoje) "hoje" else dia.format(DateTimeFormatter.ofPattern("d 'de' MMMM", PT))
-    Box(
-        modificador.clip(RETO)
-            .combinedClickable(role = Role.Button, onLongClickLabel = "Editar o dia", onLongClick = aoSegurar, onClick = aoTocar)
-            .semantics { contentDescription = "${h.nome}, $quando"; stateDescription = h.diaTexto(dia, hoje) },
-        Alignment.Center,
-    ) {
-        Canvas(Modifier.size(lado)) {
-            drawIntoCanvas { pintarLosango(it.nativeCanvas, h, dia, hoje, size.width, cores, cheio, sinal) }
-        }
-    }
-}
-
-/** Um facho de holofote: onde fica preso no alto, para onde aponta, a força da luz e o tempo de cada balanço. */
-private class Facho(val x: Float, val angulo: Float, val forca: Float, val tempo: Int)
-private val FACHOS = listOf(Facho(.95f, 13f, .34f, 4200), Facho(.62f, -8f, .30f, 5300), Facho(.34f, 6f, .22f, 6500))
-
-/**
- * Raios de sol girando devagar e três fachos de luz balançando.
- * A animação só é lida na hora de desenhar, então o resto da tela não é refeito a cada quadro.
- * Com as animações desligadas no Android, fica tudo parado.
- */
-@Composable
-private fun Modifier.luzes(): Modifier {
-    val relogio = rememberInfiniteTransition(label = "luzes")
-    // Os raios se repetem a cada 9 graus: girar 9 e recomeçar não dá salto.
-    val giro by relogio.animateFloat(0f, 9f, infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "giro")
-    val balancos = FACHOS.map {
-        relogio.animateFloat(-1f, 1f, infiniteRepeatable(tween(it.tempo, easing = EaseInOutSine), RepeatMode.Reverse), label = "facho")
-    }
-    return drawBehind {
-        val centro = Offset(size.width * .78f, size.height * 1.1f)
-        val r = size.width * 1.5f
-        for (g in -1..19) drawArc(
-            Cor.atual.raio, 180f + g * 9f + giro, 4f, true, Offset(centro.x - r, centro.y - r), Size(2 * r, 2 * r),
-        )
-        val largo = size.width * .26f
-        val alto = size.height * 1.35f
-        val topo = -size.height * .15f
-        FACHOS.forEachIndexed { i, f ->
-            val x = size.width * f.x
-            val luz = Path().apply {
-                moveTo(x - largo * .06f, topo); lineTo(x + largo * .06f, topo); lineTo(x + largo * .5f, topo + alto); lineTo(x - largo * .5f, topo + alto); close()
-            }
-            rotate(f.angulo + balancos[i].value * 11f, Offset(x, topo)) {
-                drawPath(luz, Brush.verticalGradient(listOf(Cor.latao.copy(alpha = f.forca), Color.Transparent), topo, topo + alto * .85f))
-            }
-        }
-    }
-}
-
-/** Topo do painel: raios de sol e os dragões no arco. */
-@Composable
-fun Abertura(hoje: LocalDate, linha1: String, linha2: String) = Row(
-    Modifier.fillMaxWidth().clipToBounds().luzes().padding(start = 20.dp, end = 26.dp, top = 10.dp, bottom = 18.dp),
-    verticalAlignment = Alignment.Bottom,
-) {
-    Column(Modifier.weight(1f).align(Alignment.Top).padding(end = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(16.dp)) {
-                fun losango(r: Float) = Path().apply {
-                    moveTo(center.x, center.y - r); lineTo(center.x + r, center.y); lineTo(center.x, center.y + r); lineTo(center.x - r, center.y); close()
-                }
-                drawPath(losango(size.width * .32f), Cor.latao)
-                drawPath(losango(size.width * .48f), Cor.latao, style = Stroke(1.dp.toPx()))
-            }
-            Text(hoje.escrita(), Modifier.padding(start = 9.dp, top = 3.dp), style = Letra.rotulo.copy(fontSize = Letra.rotulo.fontSize * .93f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Titulo(if (linha2.isEmpty()) linha1 else "$linha1\n$linha2")
-    }
-    Box(Modifier.size(108.dp, 142.dp), Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            fun arco(folga: Float): Path {
-                val topo = CornerRadius(size.width / 2 + folga)
-                val base = CornerRadius(4.dp.toPx())
-                return Path().apply {
-                    addRoundRect(RoundRect(Rect(-folga, -folga, size.width + folga, size.height + folga), topo, topo, base, base))
-                }
-            }
-            drawPath(arco(4.dp.toPx()), Cor.fundo)
-            drawPath(arco(0f), Brush.radialGradient(listOf(Cor.atual.arcoDentro, Cor.atual.arcoFora), Offset(size.width / 2, size.height * .42f), size.width * .8f))
-            drawPath(arco(0f), Cor.latao, style = Stroke(2.5.dp.toPx()))
-            drawPath(arco(4.dp.toPx()), Cor.latao.copy(alpha = .6f), style = Stroke(1.dp.toPx()))
-            val d = 12.dp.toPx()
-            val y = size.height + 1.dp.toPx()
-            drawPath(Path().apply {
-                moveTo(-d * .4f, y); lineTo(size.width + d * .4f, y); lineTo(size.width + d, y + 9.dp.toPx()); lineTo(-d, y + 9.dp.toPx()); close()
-            }, Cor.latao)
-        }
-        Image(painterResource(R.drawable.marca), null, Modifier.size(80.dp))
     }
 }
 

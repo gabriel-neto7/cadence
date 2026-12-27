@@ -24,11 +24,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
-/** Pequeno: um hábito e a semana. Médio: um hábito e a grade. Vários: uma linha por hábito, ou um cartão com a grade se sobrar altura. */
+/** Pequeno e médio: um hábito, que é a carta inteira. Vários: as cartas do que falta e, embaixo, o que já foi feito. */
 class WidgetPequeno : WidgetBase()
 class WidgetMedio : WidgetBase()
 class WidgetVarios : WidgetBase()
@@ -61,7 +62,7 @@ fun desenhar(contexto: Context, gerente: AppWidgetManager, id: Int) {
     val altura = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: a
     gerente.updateAppWidget(
         id, if (tipo == WidgetVarios::class.java.name) vistaDeVarios(contexto, largura, altura)
-        else vistaDeUm(contexto, id, tipo == WidgetMedio::class.java.name, largura, altura),
+        else vistaDeUm(contexto, id, largura, altura),
     )
 }
 
@@ -69,10 +70,36 @@ private fun tocar(contexto: Context, h: Habito) = PendingIntent.getBroadcast(
     contexto, h.id, Intent(contexto, LembreteReceiver::class.java).setAction(ACAO_TOCAR).putExtra("id", h.id), FIXO,
 )
 
-// Iguais aos números de widget.xml e das duas linhas.
-private const val MARGEM = 12
-private const val TOPO = 26
-private const val MARCAR = 48f
+// Iguais aos números dos arquivos widget*.xml.
+private const val MARGEM = 6
+private const val VAO = 6f
+private const val TOPO = 33f
+/** Altura da fileira do que já foi feito, e a menor de uma carta: é também a área de toque da joia. */
+private const val BAIXA = 48f
+/** Largura da joia ao lado do nome, e lado da joia acima da grade. */
+private const val JOIA = 52f
+private const val JOIA_ALTA = 64f
+/** A partir desta largura cabem duas cartas lado a lado. */
+private const val LARGO = 240f
+
+/** Como a carta se arruma no espaço que tem. Cada forma põe a joia num lugar e num tamanho, no seu arquivo de layout. */
+private enum class Forma(val layout: Int, val joia: Float) {
+    /** Nome à esquerda e joia à direita. */
+    LINHA(R.layout.widget_linha, 44f),
+    /** Estreita e alta: nome em cima, na largura toda, e joia no canto de baixo. */
+    EM_PE(R.layout.widget_em_pe, 46f),
+    /** Larga e alta: nome e joia em cima, grade embaixo. */
+    COM_GRADE(R.layout.widget_cartao, 58f),
+    /** Larga e alta, mas de uma tarefa, que não tem histórico: tudo maior. */
+    TAREFA(R.layout.widget_tarefa, 84f),
+}
+
+private fun formaDe(h: Habito, l: Float, a: Float) = when {
+    l < 180 -> if (a >= 84) Forma.EM_PE else Forma.LINHA
+    a < 112 -> Forma.LINHA
+    h.tarefa -> Forma.TAREFA
+    else -> Forma.COM_GRADE
+}
 
 private fun moldura(contexto: Context, cores: Cores) = RemoteViews(contexto.packageName, R.layout.widget).apply {
     setInt(android.R.id.background, "setBackgroundResource", when {
@@ -80,8 +107,17 @@ private fun moldura(contexto: Context, cores: Cores) = RemoteViews(contexto.pack
         cores.fundo == Color.Black -> R.drawable.moldura_preta
         else -> R.drawable.moldura_noite
     })
+    // A tela inicial reaproveita a vista: a margem volta aqui, caso a versão anterior fosse sem moldura.
+    val margem = (MARGEM * contexto.resources.displayMetrics.density).toInt()
+    setViewPadding(android.R.id.background, margem, margem, margem, margem)
     removeAllViews(R.id.linhas)
     setViewVisibility(R.id.topo, View.GONE)
+}
+
+/** Nos widgets de um hábito só, a carta é o widget: sem moldura em volta. */
+private fun RemoteViews.semMoldura() = apply {
+    setInt(android.R.id.background, "setBackgroundResource", 0)
+    setViewPadding(android.R.id.background, 0, 0, 0, 0)
 }
 
 /** Desenha em dp. O texto vira imagem porque a tela inicial não carrega as letras do app. */
@@ -91,19 +127,25 @@ private fun emDp(contexto: Context, l: Float, a: Float, pintar: (Canvas) -> Unit
 }
 
 private fun letra(contexto: Context, fonte: Int, cor: Color) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-    typeface = contexto.resources.getFont(fonte); color = cor.toArgb()
+    typeface = contexto.resources.getFont(fonte); color = cor.toArgb(); letterSpacing = -.012f
 }
 
 /** Emoji e nome juntos: o espaço que não quebra impede o emoji de ficar sozinho numa linha. */
 private fun Habito.comEmoji() = if (emoji.isBlank()) nome else "$emoji\u00A0$nome"
 
-/** Uma linha, se couber num tamanho bom de ler; senão, duas. */
-private fun nomeDe(h: Habito, p: TextPaint, largura: Float, altura: Float, maior: Float, menor: Float, linhas: Int): StaticLayout {
-    val uma = caber(h.comEmoji(), p, largura, altura, maior, 14f, 1)
-    if (linhas == 1 || uma.getEllipsisCount(0) == 0) return uma
-    p.textSize = menor
+/** Uma linha, se couber num tamanho bom de ler; senão, mais. Em último caso aperta a letra, para não cortar palavra. */
+private fun nomeDe(h: Habito, p: TextPaint, largura: Float, altura: Float, maior: Float, linhas: Int): StaticLayout {
+    val uma = caber(h.comEmoji(), p, largura, altura, maior, maxOf(14f, maior * .66f), 1)
+    if (uma.getEllipsisCount(0) == 0) return uma
+    listOf(1f, .88f).forEach { aperto ->
+        p.textScaleX = aperto
+        val n = caber(h.comEmoji(), p, largura, altura, maior, 12.5f, linhas)
+        val inteiro = n.getEllipsisCount(n.lineCount - 1) == 0 && h.comEmoji().split(' ').all { p.measureText(it) <= largura }
+        if (inteiro) return n
+    }
+    p.textSize = 12.5f
     val cabe = h.comEmoji().split(' ').all { p.measureText(it) <= largura }
-    return caber(if (cabe) h.comEmoji() else h.nome, p, largura, altura, maior, menor, linhas)
+    return caber(if (cabe) h.comEmoji() else h.nome, p, largura, altura, maior, 12.5f, linhas)
 }
 
 /** O maior tamanho em que o texto cabe sem partir palavra; no menor, corta com reticências. */
@@ -122,95 +164,177 @@ private fun caber(texto: String, p: TextPaint, largura: Float, altura: Float, ma
 
 private fun StaticLayout.em(c: Canvas, x: Float, y: Float) { c.save(); c.translate(x, y); draw(c); c.restore() }
 
-private fun Canvas.dias(h: Habito, hoje: LocalDate, atras: IntRange, x: Float, y: Float, lado: Float, cores: Cores) {
-    atras.reversed().forEachIndexed { i, n ->
-        save(); translate(x + i * lado, y)
-        val dia = hoje.minusDays(n.toLong())
-        pintarLosango(this, h, dia, hoje, lado, cores, h.fracao(dia, hoje), sinal = false, traco = .075f)
-        restore()
+/** As cores do que vai em cima de uma carta: na cor do hábito quando falta fazer, na do cartão quando não. */
+private class Tinta(h: Habito, cores: Cores, naCor: Boolean) {
+    val fundo = if (naCor) cores.habito(h.cor) else cores.cartao
+    val texto = if (naCor) cores.sobreHabito else cores.texto
+    val apoio = if (naCor) cores.sobreHabito else cores.apoio
+    val feito = if (naCor) cores.sobreHabito else cores.habito(h.cor)
+    val vazio = if (naCor) lerp(fundo, cores.sobreHabito, .17f) else cores.vazio
+}
+
+/** O quadrado de um dia. O de hoje ganha contorno. */
+private fun Canvas.dia(h: Habito, dia: LocalDate, hoje: LocalDate, x: Float, y: Float, lado: Float, t: Tinta) {
+    val f = h.fracao(dia, hoje)
+    val canto = lado * .28f
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (if (f >= 1f) t.feito else lerp(t.vazio, t.feito, f * .65f)).toArgb() }
+    drawRoundRect(x, y, x + lado, y + lado, canto, canto, p)
+    if (dia != hoje) return
+    val traco = lado * .14f
+    p.style = Paint.Style.STROKE; p.strokeWidth = traco; p.color = t.texto.toArgb()
+    drawRoundRect(x + traco / 2, y + traco / 2, x + lado - traco / 2, y + lado - traco / 2, canto, canto, p)
+}
+
+/** Os últimos 7 dias, com hoje no fim. */
+private fun Canvas.semana(h: Habito, hoje: LocalDate, x: Float, y: Float, lado: Float, t: Tinta) =
+    (0..6).forEach { dia(h, hoje.minusDays(6L - it), hoje, x + it * lado * 1.3f, y, lado, t) }
+
+private fun larguraDaSemana(lado: Float) = lado * 8.8f
+
+/** Uma coluna por semana, com quantas semanas couberem na área toda. */
+private fun Canvas.grade(h: Habito, hoje: LocalDate, x: Float, y: Float, l: Float, a: Float, t: Tinta) {
+    val semanas = (1..53).first { it == 53 || proporcaoDaGrade(it) >= l / a }
+    val passo = minOf(l / (semanas - .18f), a / 6.82f)
+    val primeira = primeiraSemana(hoje, semanas)
+    val inicio = x + (l - passo * (semanas - .18f)) / 2
+    val topo = y + (a - passo * 6.82f) / 2
+    for (n in 0 until semanas * 7) {
+        val dia = primeira.plusDays(n.toLong())
+        if (dia <= hoje) dia(h, dia, hoje, inicio + n / 7 * passo, topo + n % 7 * passo, passo * .82f, t)
     }
 }
 
-/** Um hábito em pouca altura: nome e semana. Com largura, a semana fica ao lado; sem ela, embaixo. */
-private fun pintarLinha(contexto: Context, c: Canvas, h: Habito, l: Float, a: Float, hoje: LocalDate, cores: Cores) {
-    val util = l - MARCAR - 6
-    val nome = letra(contexto, R.font.newsreader_650, cores.texto)
-    if (util >= 180) {
-        val lado = 17f
-        c.dias(h, hoje, 1..6, util - 6 * lado, (a - lado) / 2, lado, cores)
-        val espaco = util - 6 * lado - 8
-        val n = nomeDe(h, nome, espaco, a, 17f, 14f, if (a >= 38) 2 else 1)
-        val e = if (n.lineCount == 1 && a >= 40)
-            caber(h.diaTexto(hoje, hoje), letra(contexto, R.font.serif_400, cores.apoio), espaco, 18f, 13.5f, 12f, 1) else null
-        val y = (a - n.height - (e?.height ?: 0)) / 2
-        n.em(c, 0f, y); e?.em(c, 0f, y + n.height)
-    } else {
-        val lado = (util / 7).coerceAtMost(14f)
-        val n = nomeDe(h, nome, util, a - lado - 5, 22f, 12.5f, 2)
-        val y = (a - n.height - 3 - lado) / 2
-        n.em(c, 0f, y)
-        c.dias(h, hoje, 0..6, 0f, y + n.height + 3, lado, cores)
+/** O estado do dia. Quem tem meta por semana ou mês vê quanto já fez no período. */
+private fun Habito.estado(hoje: LocalDate, curto: Boolean = false): String {
+    val periodo = when (ritmo) { Ritmo.SEMANA -> "nesta semana"; Ritmo.MES -> "neste mês"; else -> null }
+    if (periodo == null || !pendente(hoje) || registro != Registro.SIM_NAO) return diaTexto(hoje, hoje)
+    return "${feitosNoPeriodo(hoje)} de $vezes" + if (curto) "" else " $periodo"
+}
+
+private fun pintarCarta(contexto: Context, c: Canvas, h: Habito, l: Float, a: Float, hoje: LocalDate, t: Tinta) {
+    val nome = letra(contexto, R.font.bricolage_650, t.texto)
+    val apoio = letra(contexto, R.font.bricolage_500, t.apoio)
+    val x = if (l >= 180) 18f else 12f
+    when (formaDe(h, l, a)) {
+        Forma.LINHA -> {
+            var util = l - x - JOIA - 1
+            val aoLado = !h.tarefa && util >= 190
+            if (aoLado) util -= larguraDaSemana(11f) + 10
+            // Na carta estreita, como o widget pequeno, a semana vai embaixo do nome.
+            val lado = if (!h.tarefa && !aoLado && a >= 58) minOf(9.5f, util / 8.8f) else 0f
+            val semana = if (lado > 0) lado + 6 else 0f
+            val y = pintarNome(c, h, nome, apoio, hoje, x, util, a - semana, if (a >= 60) 21f else 17f)
+            if (lado > 0) c.semana(h, hoje, x, y + 6, lado, t)
+            if (aoLado) c.semana(h, hoje, x + util + 6, (a - 11) / 2, 11f, t)
+        }
+        Forma.EM_PE -> {
+            val base = a - JOIA - 4 // onde começa a joia
+            val util = l - x - JOIA - 6
+            val comGrade = !h.tarefa && base >= 100
+            val n = nomeDe(h, nome, l - 2 * x, if (comGrade) 40f else base - 8, 21f, 2)
+            n.em(c, x, 11f)
+            if (comGrade) c.grade(h, hoje, x, 17f + n.height, l - 2 * x, base - 21 - n.height, t)
+            val e = caber(h.estado(hoje, curto = true), apoio, util, 18f, 14f, 11.5f, 1)
+            val lado = if (h.tarefa || comGrade) 0f else util / 8.8f
+            val y = base + (JOIA - e.height - if (lado > 0) lado + 5 else 0f) / 2
+            e.em(c, x, y)
+            if (lado > 0) c.semana(h, hoje, x, y + e.height + 5, lado, t)
+        }
+        Forma.COM_GRADE -> {
+            pintarNome(c, h, nome, apoio, hoje, x, l - x - JOIA_ALTA - 8, JOIA_ALTA + 6, 22f)
+            c.grade(h, hoje, x, JOIA_ALTA + 8, l - 2 * x, a - JOIA_ALTA - 8 - 14, t)
+        }
+        Forma.TAREFA -> pintarNome(c, h, nome, apoio, hoje, x, l - x - 104, a, 27f)
     }
 }
 
-/** Um hábito com altura de sobra: nome, estado e quantas semanas couberem na largura toda. */
-private fun pintarCartao(contexto: Context, c: Canvas, h: Habito, l: Float, a: Float, hoje: LocalDate, cores: Cores) {
-    val util = l - MARCAR - 6
-    val n = nomeDe(h, letra(contexto, R.font.newsreader_650, cores.texto), util, 26f, 19f, 14f, 1)
-    val e = caber(h.diaTexto(hoje, hoje), letra(contexto, R.font.serif_400, cores.apoio), util, 19f, 14f, 12f, 1)
-    val y = (MARCAR - n.height - e.height) / 2
-    n.em(c, 0f, y); e.em(c, 0f, y + n.height)
-    val alto = a - MARCAR - 4
-    val larga = l - 4 // folga para o contorno do dia de hoje
-    val semanas = (1..53).first { it == 53 || proporcaoDaGrade(it) >= larga / alto }
-    c.save(); c.translate(2f, MARCAR + 4 + (alto - larga / proporcaoDaGrade(semanas)) / 2)
-    pintarGrade(c, h, hoje, primeiraSemana(hoje, semanas), semanas, larga, cores)
-    c.restore()
+/** Nome e, se couber, o estado, centrados na altura. Devolve onde terminou. */
+private fun pintarNome(
+    c: Canvas, h: Habito, nome: TextPaint, apoio: TextPaint, hoje: LocalDate, x: Float, l: Float, a: Float, maior: Float,
+): Float {
+    val livre = a - 12
+    val n = nomeDe(h, nome, l, livre, maior, (livre / 16).toInt().coerceIn(1, if (a >= 100) 2 else 3))
+    val e = if (n.height + 17 <= livre) caber(h.estado(hoje, curto = l < 120), apoio, l, 22f, maxOf(14f, maior * .56f), 11.5f, 1) else null
+    val y = (a - n.height - (e?.height ?: 0)) / 2
+    n.em(c, x, y); e?.em(c, x, y + n.height)
+    return y + n.height + (e?.height ?: 0)
 }
 
-/** Abaixo desta altura a grade ficaria miúda demais. */
-private const val CARTAO = 84f
+private fun carta(contexto: Context, h: Habito, l: Float, a: Float, hoje: LocalDate, cores: Cores): RemoteViews {
+    val falta = h.pendente(hoje)
+    val t = Tinta(h, cores, falta)
+    val forma = formaDe(h, l, a)
+    return RemoteViews(contexto.packageName, forma.layout).apply {
+        fundo(t.fundo, cores, falta)
+        setImageViewBitmap(R.id.conteudo, emDp(contexto, l, a) { pintarCarta(contexto, it, h, l, a, hoje, t) })
+        setContentDescription(R.id.conteudo, "${h.nome}: ${h.estado(hoje)}")
+        setImageViewBitmap(R.id.marcar, emDp(contexto, forma.joia, forma.joia) { pintarJoia(it, h, hoje, hoje, forma.joia, cores, naCarta = falta) })
+        setContentDescription(R.id.marcar, if (h.tipo == Tipo.LARGAR) "Registrar recaída: ${h.nome}" else "Marcar ${h.nome}")
+        setOnClickPendingIntent(R.id.marcar, tocar(contexto, h))
+    }
+}
 
-private fun RemoteViews.habito(contexto: Context, h: Habito, l: Float, a: Float, hoje: LocalDate, cores: Cores, cartao: Boolean) {
-    val linha = RemoteViews(contexto.packageName, if (cartao) R.layout.widget_cartao else R.layout.widget_linha)
-    linha.setImageViewBitmap(R.id.conteudo, emDp(contexto, l, a) {
-        if (cartao) pintarCartao(contexto, it, h, l, a, hoje, cores) else pintarLinha(contexto, it, h, l, a, hoje, cores)
-    })
-    linha.setContentDescription(R.id.conteudo, "${h.nome}: ${h.diaTexto(hoje, hoje)}")
-    linha.setImageViewBitmap(R.id.marcar, imagem(150, 150) { pintarLosango(it, h, hoje, hoje, 150f, cores, h.fracao(hoje, hoje)) })
-    linha.setContentDescription(R.id.marcar, "Marcar ${h.nome}")
-    linha.setOnClickPendingIntent(R.id.marcar, tocar(contexto, h))
-    addView(R.id.linhas, linha)
+/** Pinta a carta e põe a luz por cima. A luz só afasta o fundo da cor da letra: nunca tira contraste. */
+private fun RemoteViews.fundo(cor: Color, cores: Cores, acesa: Boolean) {
+    setInt(R.id.carta, "setColorFilter", cor.toArgb())
+    setImageViewResource(R.id.luz, if (!acesa) R.drawable.luz_apagada else if (cores.escuro) R.drawable.luz_noite else R.drawable.luz_dia)
+}
+
+/** Uma fileira de cartas do mesmo tamanho. A [baixa] tem altura fixa; as outras dividem o que sobrar. */
+private fun RemoteViews.fileira(contexto: Context, baixa: Boolean, cartas: List<RemoteViews>) {
+    val f = RemoteViews(contexto.packageName, if (baixa) R.layout.widget_fileira_baixa else R.layout.widget_fileira)
+    cartas.forEach { f.addView(R.id.fileira, it) }
+    addView(R.id.linhas, f)
 }
 
 private fun RemoteViews.aviso(contexto: Context, titulo: String, texto: String, l: Float, a: Float, cores: Cores) {
-    val linha = RemoteViews(contexto.packageName, R.layout.widget_linha)
-    linha.setImageViewBitmap(R.id.conteudo, emDp(contexto, l, a) {
-        val t = caber(titulo, letra(contexto, R.font.limelight, cores.acao), l, a / 2, 18f, 12f, 1)
-        val s = caber(texto, letra(contexto, R.font.serif_400, cores.texto), l, a - t.height - 3, 15f, 11.5f, 1)
-        val y = (a - t.height - 3 - s.height) / 2
-        t.em(it, 0f, y); s.em(it, 0f, y + t.height + 3)
+    val carta = RemoteViews(contexto.packageName, R.layout.widget_linha)
+    val noite = coresDe(TemaApp.ESCURO, true) // no latão, letra escura em qualquer tema
+    carta.fundo(cores.latao, noite, acesa = true)
+    carta.setImageViewBitmap(R.id.conteudo, emDp(contexto, l, a) {
+        val x = if (l >= 180) 18f else 13f
+        val joia = if (l >= LARGO) minOf(a - 16, 96f) else 0f
+        if (joia > 0) { it.save(); it.translate(l - joia - 12, (a - joia) / 2); pintarJoia(it, cores.latao, noite, joia, 8f, 0f, naCarta = true); it.restore() }
+        val util = l - 2 * x - joia
+        val s = caber(texto, letra(contexto, R.font.bricolage_500, cores.sobreLatao), util, 20f, 15f, 12f, 1)
+        val t = caber(titulo, letra(contexto, R.font.bricolage_800, cores.sobreLatao), util, a - s.height - 12, 26f, 14f, 2)
+        val y = (a - t.height - 2 - s.height) / 2
+        t.em(it, x, y); s.em(it, x, y + t.height + 2)
     })
-    linha.setContentDescription(R.id.conteudo, "$titulo. $texto")
-    linha.setViewVisibility(R.id.marcar, View.GONE)
-    addView(R.id.linhas, linha)
+    carta.setContentDescription(R.id.conteudo, "$titulo. $texto")
+    carta.setViewVisibility(R.id.marcar, View.GONE)
+    fileira(contexto, false, listOf(carta))
 }
 
-fun vistaDeUm(contexto: Context, widget: Int, comGrade: Boolean, largura: Int, altura: Int): RemoteViews {
+fun vistaDeUm(contexto: Context, widget: Int, largura: Int, altura: Int): RemoteViews {
     val cores = coresDe(contexto)
-    val v = moldura(contexto, cores)
-    val l = (largura - 2 * MARGEM).coerceAtLeast(60).toFloat()
-    val a = (altura - 2 * MARGEM).coerceAtLeast(30).toFloat()
+    val v = moldura(contexto, cores).semMoldura()
+    val l = largura.coerceAtLeast(80).toFloat()
+    val a = altura.coerceAtLeast(40).toFloat()
     val h = Repositorio.habitos.value.ativos().find { it.id == Ajustes.habitoDoWidget(widget) }
     if (h == null) {
-        v.aviso(contexto, "Cadence", "Escolha um hábito", l, a, cores)
+        v.aviso(contexto, "Escolha um hábito", "Toque aqui", l, a, cores)
         val escolher = Intent(contexto, EscolherHabitoActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
         v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(contexto, widget, escolher, FIXO))
         return v
     }
     v.setOnClickPendingIntent(android.R.id.background, abrirApp(contexto))
-    v.habito(contexto, h, l, a, LocalDate.now(), cores, cartao = comGrade && a >= CARTAO && !h.tarefa)
+    v.fileira(contexto, false, listOf(carta(contexto, h, l, a, LocalDate.now(), cores)))
     return v
+}
+
+/** O que cabe no widget de vários: as fileiras do que falta fazer, e embaixo as do resto. */
+class Arrumacao(val faltam: List<List<Habito>>, val resto: List<List<Habito>>, val escondidos: Int)
+
+fun arrumar(habitos: List<Habito>, hoje: LocalDate, l: Float, a: Float): Arrumacao {
+    val (faltam, resto) = habitos.partition { it.pendente(hoje) }
+    val cabem = ((a + VAO) / (BAIXA + VAO)).toInt().coerceAtLeast(1)
+    val colunas = if (l >= LARGO) 2 else 1
+    // Uma carta por fileira enquanto couber, guardando uma fileira para o que já foi feito.
+    val folgado = faltam.size + (if (resto.isEmpty()) 0 else 1) <= cabem
+    val cartas = faltam.chunked(if (folgado) 1 else colunas).take(cabem)
+    val feitos = resto.chunked(colunas).take(cabem - cartas.size)
+    return Arrumacao(cartas, feitos, habitos.size - (cartas + feitos).sumOf { it.size })
 }
 
 fun vistaDeVarios(contexto: Context, largura: Int, altura: Int): RemoteViews {
@@ -218,30 +342,57 @@ fun vistaDeVarios(contexto: Context, largura: Int, altura: Int): RemoteViews {
     val v = moldura(contexto, cores)
     val hoje = LocalDate.now()
     val habitos = Repositorio.habitos.value.noPainel(hoje)
-    val l = (largura - 2 * MARGEM).coerceAtLeast(60).toFloat()
-    var a = (altura - 2 * MARGEM).coerceAtLeast(30).toFloat()
     v.setOnClickPendingIntent(android.R.id.background, abrirApp(contexto))
     if (habitos.isEmpty()) {
-        v.aviso(contexto, "Cadence", "Crie um hábito no app", l, a, cores)
+        v.semMoldura().aviso(contexto, "Nenhum hábito", "Crie o primeiro no app", largura.toFloat(), altura.toFloat(), cores)
         return v
     }
-    if (a >= 110) {
-        a -= TOPO
-        val feitos = habitos.count { it.feitoEm(hoje, hoje) }
-        val placar = "$feitos de ${habitos.size}"
-        v.setViewVisibility(R.id.topo, View.VISIBLE)
-        v.setImageViewBitmap(R.id.topo, emDp(contexto, l, TOPO.toFloat()) { c ->
-            val p = letra(contexto, R.font.limelight, cores.acao).apply { textSize = 18f }
-            c.drawText("Hoje", 0f, 17f, p)
-            val n = letra(contexto, R.font.josefin_700, cores.texto).apply { textSize = 15f }
-            c.drawText(placar, l - n.measureText(placar), 16f, n)
-        })
-        v.setContentDescription(R.id.topo, "Hoje, $placar feitos")
+    // Muito baixo, a moldura sai para a joia continuar com a área de toque inteira.
+    val margem = if (altura >= BAIXA + 2 * MARGEM) MARGEM else 0
+    if (margem == 0) v.semMoldura()
+    val l = (largura - 2 * margem).coerceAtLeast(80).toFloat()
+    var a = (altura - 2 * margem).coerceAtLeast(40).toFloat()
+    val comTopo = a >= TOPO + BAIXA
+    if (comTopo) a -= TOPO
+    val tudo = arrumar(habitos, hoje, l, a)
+    if (comTopo) v.topo(contexto, habitos, tudo.escondidos, hoje, l, cores)
+
+    // Com cartas em cima, o que já foi feito fica baixo; sem elas, ocupa o widget todo.
+    val baixas = if (tudo.faltam.isEmpty()) 0 else tudo.resto.size
+    val altas = tudo.faltam.size + tudo.resto.size - baixas
+    val alta = (a - baixas * (BAIXA + VAO) - (altas - 1) * VAO) / altas
+    fun por(fileiras: List<List<Habito>>, baixa: Boolean) = fileiras.forEach { f ->
+        val cada = (l - (f.size - 1) * VAO) / f.size
+        v.fileira(contexto, baixa, f.map { carta(contexto, it, cada, if (baixa) BAIXA else alta, hoje, cores) })
     }
-    val mostrar = habitos.take((a / 40).toInt().coerceIn(1, 10))
-    val cada = a / mostrar.size
-    mostrar.forEach { v.habito(contexto, it, l, cada, hoje, cores, cartao = cada >= CARTAO && !it.tarefa) }
+    por(tudo.faltam, false)
+    por(tudo.resto, baixas > 0)
     return v
+}
+
+/** Quanto falta e, à direita, um losango por hábito, aceso se feito. Se nem todos couberam, diz quantos ficaram de fora. */
+private fun RemoteViews.topo(contexto: Context, habitos: List<Habito>, escondidos: Int, hoje: LocalDate, l: Float, cores: Cores) {
+    val n = habitos.count { it.pendente(hoje) }
+    val titulo = if (n == 0) "Tudo feito" else if (n == 1) "Falta 1" else "Faltam $n"
+    val mais = if (escondidos > 0) "mais $escondidos no app" else ""
+    setViewVisibility(R.id.topo, View.VISIBLE)
+    setContentDescription(R.id.topo, listOf(titulo, mais).filter { it.isNotEmpty() }.joinToString(", "))
+    setImageViewBitmap(R.id.topo, emDp(contexto, l, TOPO) { c ->
+        val x = 12f
+        val t = letra(contexto, R.font.bricolage_800, if (n == 0) cores.acao else cores.texto).apply { textSize = 22f; letterSpacing = -.03f }
+        c.drawText(titulo, x, 23f, t)
+        val livre = l - 2 * x - t.measureText(titulo) - 12
+        val m = letra(contexto, R.font.bricolage_500, cores.apoio).apply { textSize = 14f }
+        if (mais.isNotEmpty()) {
+            if (m.measureText(mais) <= livre) c.drawText(mais, l - x - m.measureText(mais), 22f, m)
+        } else if (habitos.size > 1 && habitos.size * 15f <= livre) habitos.forEachIndexed { i, h ->
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cores.habito(h.cor).toArgb(); strokeWidth = 1.6f }
+            val r = if (h.feitoEm(hoje, hoje)) 4.4f else 3.6f.also { p.style = Paint.Style.STROKE }
+            c.save(); c.translate(l - x - (habitos.size - i) * 15f + 8, 15.5f); c.rotate(45f)
+            c.drawRoundRect(-r, -r, r, r, 1.4f, 1.4f, p)
+            c.restore()
+        }
+    })
 }
 
 /** Aberta ao pôr um widget de um hábito só na tela inicial. */

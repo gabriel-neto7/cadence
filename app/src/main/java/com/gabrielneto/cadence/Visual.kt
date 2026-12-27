@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
@@ -86,6 +87,9 @@ private val limelight = FontFamily(Font(R.font.limelight))
 private val newsreader = FontFamily(Font(R.font.newsreader_650, FontWeight(650)))
 private val josefin = FontFamily(Font(R.font.josefin_600, FontWeight(600)), Font(R.font.josefin_700, FontWeight(700)))
 private val serif = FontFamily(Font(R.font.serif_400, FontWeight(400)))
+private val grotesca = FontFamily(
+    Font(R.font.bricolage_500, FontWeight(500)), Font(R.font.bricolage_650, FontWeight(650)), Font(R.font.bricolage_800, FontWeight(800)),
+)
 
 object Letra {
     val titulo get() = TextStyle(fontFamily = limelight, fontSize = 36.sp, lineHeight = 38.sp, color = Cor.texto)
@@ -103,6 +107,16 @@ object Letra {
     /** Texto dentro de botão e de caixa preenchida: o mais grosso, para ler de relance. */
     val botao get() = placa.copy(fontWeight = FontWeight(700), fontSize = 17.sp)
     val rotulo get() = placa.copy(fontSize = 15.sp, color = Cor.apoio)
+
+    // O visual novo, usado na tela inicial e nos widgets. As outras telas ainda usam os de cima.
+    private fun nova(peso: Int, tamanho: Float, linha: Float, aperto: Float = 0f) = TextStyle(
+        fontFamily = grotesca, fontWeight = FontWeight(peso), fontSize = tamanho.sp, lineHeight = linha.sp, letterSpacing = aperto.em, color = Cor.texto,
+    )
+    val manchete get() = nova(800, 44f, 47f, -.035f).copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+    val carta get() = nova(650, 25f, 29f, -.012f)
+    val conta get() = nova(800, 32f, 35f, -.03f)
+    val aba get() = nova(650, 16f, 20f)
+    val miudo get() = nova(500, 15f, 20f).copy(color = Cor.apoio)
 }
 
 @Composable

@@ -21,6 +21,10 @@ object Ajustes {
         get() = prefs.getInt("versao", 0)
         set(v) = prefs.edit { putInt("versao", v) }
 
+    /** O que acontece ao marcar, além da animação. */
+    var som by mutableStateOf(true); private set
+    var vibracao by mutableStateOf(true); private set
+
     /** Backup no Drive ligado. */
     var nuvem by mutableStateOf(false); private set
     /** Aceitar pedidos deixados pelo Claude na pasta do app. Desligado até a pessoa ligar. */
@@ -39,6 +43,8 @@ object Ajustes {
         tema = TemaApp.entries.find { it.name == prefs.getString("tema", null) } ?: TemaApp.SISTEMA
         visao = Visao.entries.find { it.name == prefs.getString("visao", null) } ?: Visao.GRADE
         revisao = prefs.getInt("revisao", -1).takeIf { it >= 0 }
+        som = prefs.getBoolean("som", true)
+        vibracao = prefs.getBoolean("vibracao", true)
         nuvem = prefs.getBoolean("nuvem", false)
         pedidos = prefs.getBoolean("pedidos", false)
         ultimaBusca = prefs.getLong("busca", 0).takeIf { it > 0 }
@@ -50,6 +56,8 @@ object Ajustes {
 
     fun mudarTema(t: TemaApp) { tema = t; prefs.edit { putString("tema", t.name) } }
     fun mudarVisao(v: Visao) { visao = v; prefs.edit { putString("visao", v.name) } }
+    fun mudarSom(ligado: Boolean) { som = ligado; prefs.edit { putBoolean("som", ligado) } }
+    fun mudarVibracao(ligada: Boolean) { vibracao = ligada; prefs.edit { putBoolean("vibracao", ligada) } }
     fun mudarRevisao(m: Int?) { revisao = m; prefs.edit { putInt("revisao", m ?: -1) } }
 
     fun mudarPedidos(ligado: Boolean) { pedidos = ligado; prefs.edit { putBoolean("pedidos", ligado) } }
