@@ -288,7 +288,7 @@ class DadosTest {
         listOf(TemaApp.CLARO, TemaApp.ESCURO, TemaApp.PRETO).map { coresDe(it, false) }.forEach { c ->
             assertTrue(contraste(c.sobreLatao, c.latao) >= 7)
             listOf(c.texto, c.apoio, c.acao, c.erro).forEach { assertTrue(contraste(it, c.fundo) >= 4.5 && contraste(it, c.cartao) >= 4.5) }
-            CORES_DE_HABITO.indices.forEach { assertTrue(contraste(c.sobreHabito, c.habito(it)) >= 4.5); assertTrue("carta $it", contraste(c.sobreHabito, c.carta(it)) >= 4.5) }
+            CORES_DE_HABITO.indices.forEach { assertTrue(contraste(c.sobreHabito, c.habito(it)) >= 4.5) }
         }
     }
 

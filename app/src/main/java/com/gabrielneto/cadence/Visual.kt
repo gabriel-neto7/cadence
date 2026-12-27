@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -37,8 +36,6 @@ class Cores(
         val (e, c) = CORES_DE_HABITO[Math.floorMod(indice, CORES_DE_HABITO.size)]
         return Color(if (escuro) e else c)
     }
-    /** Fundo da carta de um hábito pendente. A letra em cima é [sobreHabito]. */
-    fun carta(indice: Int): Color = if (escuro) lerp(fundo, habito(indice), .95f) else habito(indice)
 }
 
 /** Para cada cor, o tom do tema escuro e o do claro. */
